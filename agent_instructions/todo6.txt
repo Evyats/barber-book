@@ -1,0 +1,7 @@
+remove the unnecessary slide component.
+
+replace the icons with another icons library.
+
+commit all changes done so far.
+
+remove the date and time keeper. install mui and use something from there for that.

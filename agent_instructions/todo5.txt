@@ -1,0 +1,6 @@
+remove implementation of the date and time picker and do this again. use the shad component.
+
+toggle light dark mode icon - make it with some better icon, use some library with nice icons.
+
+Cancel appointment dialog - the dialog bg itself is a bit transparent, make it full. 
+

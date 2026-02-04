@@ -1,6 +1,10 @@
 ﻿import { useEffect, useMemo, useState } from "react";
 import { Link, Route, Routes, useLocation, useNavigate } from "react-router-dom";
-import { Calendar } from "@/components/ui/calendar";
+import { Brightness4, Brightness7 } from "@mui/icons-material";
+import { LocalizationProvider } from "@mui/x-date-pickers";
+import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns";
+import { StaticDateTimePicker } from "@mui/x-date-pickers/StaticDateTimePicker";
+import TextField from "@mui/material/TextField";
 import { ContainerTextFlip } from "@/components/ui/container-text-flip";
 import { API_BASE, apiFetch, tokenStore, type TokenPair } from "./api";
 
@@ -53,30 +57,13 @@ function formatDateTime(value: string) {
   return date.toLocaleString();
 }
 
-function formatDateForInput(date: Date) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
-function buildDateTimeString(date: Date, time: string) {
-  const [hours, minutes] = time.split(":").map(Number);
-  const value = new Date(date);
-  value.setHours(hours, minutes, 0, 0);
-  const datePart = formatDateForInput(value);
-  const hoursPart = String(value.getHours()).padStart(2, "0");
-  const minutesPart = String(value.getMinutes()).padStart(2, "0");
-  return `${datePart}T${hoursPart}:${minutesPart}:00`;
-}
-
-function buildTimeSlots() {
-  const slots: string[] = [];
-  for (let hour = 9; hour <= 18; hour += 1) {
-    slots.push(`${String(hour).padStart(2, "0")}:00`);
-    slots.push(`${String(hour).padStart(2, "0")}:30`);
-  }
-  return slots;
+function formatLocalDateTime(value: Date) {
+  const year = value.getFullYear();
+  const month = String(value.getMonth() + 1).padStart(2, "0");
+  const day = String(value.getDate()).padStart(2, "0");
+  const hours = String(value.getHours()).padStart(2, "0");
+  const minutes = String(value.getMinutes()).padStart(2, "0");
+  return `${year}-${month}-${day}T${hours}:${minutes}:00`;
 }
 
 export default function App() {
@@ -94,13 +81,12 @@ export default function App() {
   const [cancelDetails, setCancelDetails] = useState<CancelDetails | null>(null);
   const [settingsError, setSettingsError] = useState<string | null>(null);
   const [settingsSaved, setSettingsSaved] = useState<boolean>(false);
-  const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date());
-  const [selectedTime, setSelectedTime] = useState<string>("09:00");
+  const [appointmentDateTime, setAppointmentDateTime] = useState<Date | null>(new Date());
   const [darkMode, setDarkMode] = useState<boolean>(false);
   const navigate = useNavigate();
   const location = useLocation();
 
-  const timeSlots = useMemo(() => buildTimeSlots(), []);
+  const minDateTime = useMemo(() => new Date(), []);
 
   useEffect(() => {
     const saved = localStorage.getItem("barberbook_theme");
@@ -188,12 +174,12 @@ export default function App() {
     event.preventDefault();
     setBookingError(null);
 
-    if (!selectedDate || !selectedTime) {
+    if (!appointmentDateTime) {
       setBookingError("Please choose a date and time.");
       return;
     }
 
-    const startsAt = buildDateTimeString(selectedDate, selectedTime);
+    const startsAt = formatLocalDateTime(appointmentDateTime);
     const formEl = event.currentTarget;
     const form = new FormData(formEl);
     const service = String(form.get("service") ?? "");
@@ -298,16 +284,11 @@ export default function App() {
   }
 
   const showAppointments = tokens && location.pathname === "/";
-  const today = useMemo(() => {
-    const date = new Date();
-    date.setHours(0, 0, 0, 0);
-    return date;
-  }, []);
 
   return (
     <div className="min-h-screen bg-sand text-ink dark:bg-[#0f0f0f] dark:text-sand">
       <header className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-4 px-6 py-8">
-        <div>
+        <div className="flex items-center gap-3">
           <Link to="/" className="inline-flex items-center">
             <ContainerTextFlip
               words={["BarberBook", "BarberBook"]}
@@ -316,18 +297,13 @@ export default function App() {
               textClassName="font-display"
             />
           </Link>
-          <h1 className="mt-3 font-display text-3xl font-semibold text-ink dark:text-sand">
+          <span className="text-sm font-semibold text-charcoal/70 dark:text-sand/60">
             Schedule with ease.
-          </h1>
-          {tokens ? (
-            <p className="mt-2 text-xs uppercase tracking-[0.2em] text-charcoal dark:text-sand/60">
-              Signed in as {user?.email ?? "..."}
-            </p>
-          ) : null}
+          </span>
         </div>
         <div className="flex items-center gap-2">
-          <button className="button-ghost" onClick={toggleDarkMode}>
-            {darkMode ? "Light mode" : "Dark mode"}
+          <button className="button-ghost h-10 w-10 p-0" onClick={toggleDarkMode}>
+            {darkMode ? <Brightness7 className="h-6 w-6" /> : <Brightness4 className="h-6 w-6" />}
           </button>
           {healthStatus !== "idle" ? (
             <span className="text-xs uppercase tracking-[0.2em] text-charcoal dark:text-sand/60">
@@ -464,32 +440,22 @@ export default function App() {
                   <form className="mt-6 space-y-4" onSubmit={handleCreate}>
                     <div>
                       <label className="text-xs uppercase tracking-[0.2em] text-charcoal dark:text-sand/60">
-                        Date
+                        Date & time
                       </label>
-                      <div className="mt-2">
-                        <Calendar
-                          mode="single"
-                          selected={selectedDate}
-                          onSelect={setSelectedDate}
-                          disabled={{ before: today }}
-                        />
+                      <div className="mt-3 rounded-2xl border border-clay/60 bg-white p-2 dark:border-charcoal/70 dark:bg-charcoal/70">
+                        <LocalizationProvider dateAdapter={AdapterDateFns}>
+                          <StaticDateTimePicker
+                            value={appointmentDateTime}
+                            onChange={(value) => setAppointmentDateTime(value)}
+                            minDateTime={minDateTime}
+                            minutesStep={30}
+                            slots={{ textField: TextField }}
+                            slotProps={{
+                              textField: { size: "small" }
+                            }}
+                          />
+                        </LocalizationProvider>
                       </div>
-                    </div>
-                    <div>
-                      <label className="text-xs uppercase tracking-[0.2em] text-charcoal dark:text-sand/60">
-                        Time
-                      </label>
-                      <select
-                        className="input mt-2"
-                        value={selectedTime}
-                        onChange={(event) => setSelectedTime(event.target.value)}
-                      >
-                        {timeSlots.map((slot) => (
-                          <option key={slot} value={slot}>
-                            {slot}
-                          </option>
-                        ))}
-                      </select>
                     </div>
                     <div>
                       <label className="text-xs uppercase tracking-[0.2em] text-charcoal dark:text-sand/60">
@@ -714,7 +680,7 @@ export default function App() {
 
       {cancelTarget ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center px-6">
-          <div className="card w-full max-w-md p-6">
+          <div className="card w-full max-w-md p-6 bg-white dark:bg-charcoal">
             <h3 className="font-display text-xl text-ink dark:text-sand">Cancel appointment?</h3>
             <p className="mt-2 text-sm text-charcoal dark:text-sand/70">
               {cancelTarget.service} on {new Date(cancelTarget.starts_at).toLocaleString()}
