@@ -1,4 +1,5 @@
 ﻿import { useEffect, useRef, useState } from "react";
+import { Link, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { API_BASE, apiFetch, tokenStore, type TokenPair } from "./api";
 
 type Appointment = {
@@ -24,9 +25,24 @@ const services = [
   "Kids Cut"
 ];
 
-type View = "home" | "success";
-
 type HealthStatus = "idle" | "checking" | "ok" | "fail";
+
+type SuccessDetails = {
+  startsAt: string;
+  service: string;
+  notes: string;
+};
+
+function formatDateTime(value: string) {
+  if (!value) {
+    return "";
+  }
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return value;
+  }
+  return date.toLocaleString();
+}
 
 export default function App() {
   const [mode, setMode] = useState<"signin" | "signup">("signin");
@@ -36,11 +52,13 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [tokens, setTokens] = useState<TokenPair | null>(() => tokenStore.get());
   const [user, setUser] = useState<UserOut | null>(null);
-  const [view, setView] = useState<View>("home");
   const [healthStatus, setHealthStatus] = useState<HealthStatus>("idle");
   const [healthMessage, setHealthMessage] = useState<string>("");
   const [cancelTarget, setCancelTarget] = useState<Appointment | null>(null);
+  const [successDetails, setSuccessDetails] = useState<SuccessDetails | null>(null);
   const dateTimeRef = useRef<HTMLInputElement | null>(null);
+  const navigate = useNavigate();
+  const location = useLocation();
 
   useEffect(() => {
     if (!tokens) {
@@ -52,18 +70,18 @@ export default function App() {
   }, [tokens]);
 
   useEffect(() => {
-    if (!tokens || view !== "home") {
+    const input = dateTimeRef.current;
+    if (!tokens || !input) {
       return;
     }
-    const input = dateTimeRef.current;
-    if (input?.showPicker) {
+    if (input.showPicker) {
       try {
         input.showPicker();
       } catch {
         // Some browsers require a user gesture for showPicker.
       }
     }
-  }, [tokens, view]);
+  }, [tokens]);
 
   async function loadUser() {
     try {
@@ -123,7 +141,7 @@ export default function App() {
       });
       tokenStore.set(tokens);
       setTokens(tokens);
-      setView("home");
+      navigate("/");
     } catch (error) {
       setAuthError((error as Error).message);
     }
@@ -132,18 +150,28 @@ export default function App() {
   async function handleCreate(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBookingError(null);
-    const form = new FormData(event.currentTarget);
+    const formEl = event.currentTarget;
+    const form = new FormData(formEl);
+    const startsAt = String(form.get("starts_at") ?? "");
+    const service = String(form.get("service") ?? "");
+    const notes = String(form.get("notes") ?? "");
     try {
       await apiFetch<Appointment>("/appointments/", {
         method: "POST",
         body: JSON.stringify({
-          starts_at: form.get("starts_at"),
-          service: form.get("service"),
-          notes: form.get("notes")
+          starts_at: startsAt,
+          service,
+          notes
         })
       });
-      event.currentTarget.reset();
-      setView("success");
+      formEl.reset();
+      const details: SuccessDetails = {
+        startsAt,
+        service,
+        notes
+      };
+      setSuccessDetails(details);
+      navigate("/success");
       await loadAppointments();
     } catch (error) {
       setBookingError((error as Error).message);
@@ -180,7 +208,8 @@ export default function App() {
     setTokens(null);
     setUser(null);
     setAppointments([]);
-    setView("home");
+    setSuccessDetails(null);
+    navigate("/");
   }
 
   function openPicker() {
@@ -196,6 +225,8 @@ export default function App() {
     input?.focus();
   }
 
+  const showAppointments = tokens && location.pathname === "/";
+
   return (
     <div className="min-h-screen bg-sand">
       <header className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-4 px-6 py-8">
@@ -209,14 +240,14 @@ export default function App() {
           ) : null}
         </div>
         <div className="flex items-center gap-2">
-          <button className="button-ghost" onClick={handleHealthCheck}>
-            Health check
-          </button>
           {healthStatus !== "idle" ? (
             <span className="text-xs uppercase tracking-[0.2em] text-charcoal">
               {healthStatus === "checking" ? "Checking..." : healthMessage}
             </span>
           ) : null}
+          <button className="button-ghost" onClick={handleHealthCheck}>
+            Health check
+          </button>
           {tokens ? (
             <button className="button-ghost" onClick={handleSignOut}>
               Sign out
@@ -225,169 +256,210 @@ export default function App() {
         </div>
       </header>
 
-      {view === "success" ? (
-        <main className="mx-auto w-full max-w-3xl px-6 pb-12">
-          <section className="card p-8 text-center">
-            <h2 className="font-display text-3xl text-ink">Booked successfully</h2>
-            <p className="mt-3 text-sm text-charcoal">
-              Your appointment has been scheduled. We will see you soon.
-            </p>
-            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-              <button
-                className="button-primary"
-                onClick={() => {
-                  setView("home");
-                }}
-              >
-                Back to homepage
-              </button>
-              <button
-                className="button-ghost"
-                onClick={() => {
-                  setView("home");
-                  openPicker();
-                }}
-              >
-                Book another
-              </button>
-            </div>
-          </section>
-        </main>
-      ) : (
-        <main className="mx-auto grid w-full max-w-5xl gap-6 px-6 pb-12 lg:grid-cols-[1.1fr_1fr]">
-          <section className="card p-6">
-            <h2 className="font-display text-2xl text-ink">Next available chair</h2>
-            <p className="mt-2 text-sm text-charcoal">
-              Keep your cuts on track. Book in seconds and get back to your day.
-            </p>
-            <div className="mt-8 space-y-3 text-sm text-charcoal">
-              <div className="flex items-center justify-between border-b border-clay/60 pb-2">
-                <span>Average service time</span>
-                <span className="font-semibold text-ink">35 mins</span>
-              </div>
-              <div className="flex items-center justify-between border-b border-clay/60 pb-2">
-                <span>Open hours</span>
-                <span className="font-semibold text-ink">9:00 - 19:00</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span>Walk-ins</span>
-                <span className="font-semibold text-ink">Limited</span>
-              </div>
-            </div>
-          </section>
-
-          {!tokens ? (
-            <section className="card p-6">
-              <div className="flex items-center justify-between">
-                <h2 className="font-display text-2xl text-ink">
-                  {mode === "signin" ? "Welcome back" : "Create your account"}
-                </h2>
-                <button
-                  className="small-link"
-                  onClick={() => setMode(mode === "signin" ? "signup" : "signin")}
-                >
-                  {mode === "signin" ? "Sign up" : "Sign in"}
-                </button>
-              </div>
-
-              {authError ? (
-                <p className="mt-4 rounded-xl bg-ink/5 px-3 py-2 text-sm text-ink">
-                  {authError}
+      <Routes>
+        <Route
+          path="/"
+          element={
+            <main className="mx-auto grid w-full max-w-5xl gap-6 px-6 pb-12 lg:grid-cols-[1.1fr_1fr]">
+              <section className="card p-6">
+                <h2 className="font-display text-2xl text-ink">Next available chair</h2>
+                <p className="mt-2 text-sm text-charcoal">
+                  Keep your cuts on track. Book in seconds and get back to your day.
                 </p>
-              ) : null}
+                <div className="mt-8 space-y-3 text-sm text-charcoal">
+                  <div className="flex items-center justify-between border-b border-clay/60 pb-2">
+                    <span>Average service time</span>
+                    <span className="font-semibold text-ink">35 mins</span>
+                  </div>
+                  <div className="flex items-center justify-between border-b border-clay/60 pb-2">
+                    <span>Open hours</span>
+                    <span className="font-semibold text-ink">9:00 - 19:00</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span>Walk-ins</span>
+                    <span className="font-semibold text-ink">Limited</span>
+                  </div>
+                </div>
+              </section>
 
-              {mode === "signin" ? (
-                <form className="mt-6 space-y-4" onSubmit={handleSignin}>
-                  <div>
-                    <label className="text-xs uppercase tracking-[0.2em] text-charcoal">Email</label>
-                    <input className="input mt-2" name="email" type="email" required />
-                  </div>
-                  <div>
-                    <label className="text-xs uppercase tracking-[0.2em] text-charcoal">Password</label>
-                    <input className="input mt-2" name="password" type="password" required />
-                  </div>
-                  <button className="button-primary w-full" type="submit">
-                    Sign in
-                  </button>
-                </form>
-              ) : (
-                <form className="mt-6 space-y-4" onSubmit={handleSignup}>
-                  <div>
-                    <label className="text-xs uppercase tracking-[0.2em] text-charcoal">
-                      Full name
-                    </label>
-                    <input className="input mt-2" name="full_name" type="text" />
-                  </div>
-                  <div>
-                    <label className="text-xs uppercase tracking-[0.2em] text-charcoal">Email</label>
-                    <input className="input mt-2" name="email" type="email" required />
-                  </div>
-                  <div>
-                    <label className="text-xs uppercase tracking-[0.2em] text-charcoal">Password</label>
-                    <input className="input mt-2" name="password" type="password" required />
-                  </div>
-                  <button className="button-primary w-full" type="submit">
-                    Create account
-                  </button>
-                </form>
-              )}
-            </section>
-          ) : (
-            <section className="card p-6">
-              <div className="flex items-center justify-between">
-                <h2 className="font-display text-2xl text-ink">Book an appointment</h2>
-                <p className="text-xs uppercase tracking-[0.2em] text-charcoal">
-                  30-min slots
-                </p>
-              </div>
-
-              {bookingError ? (
-                <p className="mt-4 rounded-xl bg-ink/5 px-3 py-2 text-sm text-ink">
-                  {bookingError}
-                </p>
-              ) : null}
-
-              <form className="mt-6 space-y-4" onSubmit={handleCreate}>
-                <div>
-                  <label className="text-xs uppercase tracking-[0.2em] text-charcoal">Date & time</label>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    <input
-                      ref={dateTimeRef}
-                      className="input flex-1"
-                      name="starts_at"
-                      type="datetime-local"
-                      step={1800}
-                      required
-                    />
-                    <button className="button-ghost" type="button" onClick={openPicker}>
-                      Open picker
+              {!tokens ? (
+                <section className="card p-6">
+                  <div className="flex items-center justify-between">
+                    <h2 className="font-display text-2xl text-ink">
+                      {mode === "signin" ? "Welcome back" : "Create your account"}
+                    </h2>
+                    <button
+                      className="small-link"
+                      onClick={() => setMode(mode === "signin" ? "signup" : "signin")}
+                    >
+                      {mode === "signin" ? "Sign up" : "Sign in"}
                     </button>
                   </div>
-                </div>
-                <div>
-                  <label className="text-xs uppercase tracking-[0.2em] text-charcoal">Service</label>
-                  <select className="input mt-2" name="service" defaultValue={services[0]}>
-                    {services.map((service) => (
-                      <option key={service} value={service}>
-                        {service}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="text-xs uppercase tracking-[0.2em] text-charcoal">Notes</label>
-                  <textarea className="input mt-2" name="notes" rows={3} />
-                </div>
-                <button className="button-primary w-full" type="submit">
-                  Book now
-                </button>
-              </form>
-            </section>
-          )}
-        </main>
-      )}
 
-      {tokens && view === "home" ? (
+                  {authError ? (
+                    <p className="mt-4 rounded-xl bg-ink/5 px-3 py-2 text-sm text-ink">
+                      {authError}
+                    </p>
+                  ) : null}
+
+                  {mode === "signin" ? (
+                    <form className="mt-6 space-y-4" onSubmit={handleSignin}>
+                      <div>
+                        <label className="text-xs uppercase tracking-[0.2em] text-charcoal">
+                          Email
+                        </label>
+                        <input className="input mt-2" name="email" type="email" required />
+                      </div>
+                      <div>
+                        <label className="text-xs uppercase tracking-[0.2em] text-charcoal">
+                          Password
+                        </label>
+                        <input className="input mt-2" name="password" type="password" required />
+                      </div>
+                      <button className="button-primary w-full" type="submit">
+                        Sign in
+                      </button>
+                    </form>
+                  ) : (
+                    <form className="mt-6 space-y-4" onSubmit={handleSignup}>
+                      <div>
+                        <label className="text-xs uppercase tracking-[0.2em] text-charcoal">
+                          Full name
+                        </label>
+                        <input className="input mt-2" name="full_name" type="text" />
+                      </div>
+                      <div>
+                        <label className="text-xs uppercase tracking-[0.2em] text-charcoal">
+                          Email
+                        </label>
+                        <input className="input mt-2" name="email" type="email" required />
+                      </div>
+                      <div>
+                        <label className="text-xs uppercase tracking-[0.2em] text-charcoal">
+                          Password
+                        </label>
+                        <input className="input mt-2" name="password" type="password" required />
+                      </div>
+                      <button className="button-primary w-full" type="submit">
+                        Create account
+                      </button>
+                    </form>
+                  )}
+                </section>
+              ) : (
+                <section className="card p-6">
+                  <div className="flex items-center justify-between">
+                    <h2 className="font-display text-2xl text-ink">Book an appointment</h2>
+                    <p className="text-xs uppercase tracking-[0.2em] text-charcoal">
+                      30-min slots
+                    </p>
+                  </div>
+
+                  {bookingError ? (
+                    <p className="mt-4 rounded-xl bg-ink/5 px-3 py-2 text-sm text-ink">
+                      {bookingError}
+                    </p>
+                  ) : null}
+
+                  <form className="mt-6 space-y-4" onSubmit={handleCreate}>
+                    <div>
+                      <label className="text-xs uppercase tracking-[0.2em] text-charcoal">
+                        Date & time
+                      </label>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        <input
+                          ref={dateTimeRef}
+                          className="input flex-1"
+                          name="starts_at"
+                          type="datetime-local"
+                          step={1800}
+                          required
+                        />
+                        <button className="button-ghost" type="button" onClick={openPicker}>
+                          Open picker
+                        </button>
+                      </div>
+                    </div>
+                    <div>
+                      <label className="text-xs uppercase tracking-[0.2em] text-charcoal">
+                        Service
+                      </label>
+                      <select className="input mt-2" name="service" defaultValue={services[0]}>
+                        {services.map((service) => (
+                          <option key={service} value={service}>
+                            {service}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="text-xs uppercase tracking-[0.2em] text-charcoal">Notes</label>
+                      <textarea className="input mt-2" name="notes" rows={3} />
+                    </div>
+                    <button className="button-primary w-full" type="submit">
+                      Book now
+                    </button>
+                  </form>
+                </section>
+              )}
+            </main>
+          }
+        />
+        <Route
+          path="/success"
+          element={
+            <main className="mx-auto w-full max-w-3xl px-6 pb-12">
+              <section className="card p-8 text-center">
+                <h2 className="font-display text-3xl text-ink">Booked successfully</h2>
+                <p className="mt-3 text-sm text-charcoal">
+                  Your appointment has been scheduled. We will see you soon.
+                </p>
+                {successDetails ? (
+                  <div className="mt-6 rounded-2xl border border-clay/60 bg-white px-5 py-4 text-left text-sm text-charcoal">
+                    <p className="text-xs uppercase tracking-[0.2em] text-charcoal">Details</p>
+                    <div className="mt-3 flex items-center justify-between border-b border-clay/40 pb-2">
+                      <span>When</span>
+                      <span className="font-semibold text-ink">
+                        {formatDateTime(successDetails.startsAt)}
+                      </span>
+                    </div>
+                    <div className="mt-3 flex items-center justify-between border-b border-clay/40 pb-2">
+                      <span>Service</span>
+                      <span className="font-semibold text-ink">{successDetails.service}</span>
+                    </div>
+                    <div className="mt-3 flex items-center justify-between">
+                      <span>Notes</span>
+                      <span className="font-semibold text-ink">
+                        {successDetails.notes || "No notes"}
+                      </span>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="mt-4 text-sm text-charcoal">
+                    We couldn't load the details. Please check your appointments on the home page.
+                  </p>
+                )}
+                <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                  <Link className="button-primary" to="/">
+                    Back to homepage
+                  </Link>
+                  <Link
+                    className="button-ghost"
+                    to="/"
+                    onClick={() => {
+                      openPicker();
+                    }}
+                  >
+                    Book another
+                  </Link>
+                </div>
+              </section>
+            </main>
+          }
+        />
+      </Routes>
+
+      {showAppointments ? (
         <section className="mx-auto w-full max-w-5xl px-6 pb-12">
           <div className="card p-6">
             <div className="flex items-center justify-between">
