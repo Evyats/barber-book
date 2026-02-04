@@ -1,0 +1,6 @@
+
+text of "Backend online" - from the left of the button, not right.
+
+changing pages - use routes so the url changes.
+
+

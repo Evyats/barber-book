@@ -1,0 +1,14 @@
+﻿version: "3.9"
+services:
+  postgres:
+    image: postgres:16
+    container_name: barberbook-postgres
+    environment:
+      POSTGRES_USER: barber
+      POSTGRES_PASSWORD: barber
+      POSTGRES_DB: barberbook
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./postgres_data:/var/lib/postgresql/data/pgdata

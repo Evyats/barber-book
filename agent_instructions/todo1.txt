@@ -1,0 +1,13 @@
+when signed in - show in the signed out some indication for that specific user.
+
+hours can be scheduled - in jumps of 30 minutes.
+
+date and time choosing spot - i want the date and time picker to actually appear on the screen without needing to choose that input element.
+
+when choosing book now and it is booking successfully - open a new page dedicated for that, that say it was booked. with button to back to homepage or something.
+
+in the top - i want also a button for health check, it checks if the backend is alive.
+
+"your appointments" - add an option to cancel. when choosing to cancel, show a dialog to verify he wants to do that.
+
+backend - update the format of the logs. i want it to look something like: [INFO] <time> | <all the rest>
