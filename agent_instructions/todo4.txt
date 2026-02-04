@@ -1,0 +1,7 @@
+"Schedule with ease." text- right to the logo, and smaller. dont make it look like header.
+
+dark light mode toggle button - with icon instead of text.
+
+calendar - kinda skewed as can be seen in a.png, fix that.
+
+in the calendar i want a button that shows today.

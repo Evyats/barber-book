@@ -6,16 +6,20 @@
   color-scheme: light;
 }
 
+html.dark {
+  color-scheme: dark;
+}
+
 body {
   min-height: 100vh;
 }
 
 .card {
-  @apply bg-white/90 border border-clay rounded-2xl shadow-sm;
+  @apply bg-white/90 border border-clay rounded-2xl shadow-sm dark:border-charcoal/70 dark:bg-charcoal/70;
 }
 
 .input {
-  @apply w-full rounded-xl border border-clay bg-white px-3 py-2 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent/40;
+  @apply w-full rounded-xl border border-clay bg-white px-3 py-2 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent/40 dark:border-charcoal/70 dark:bg-charcoal/70 dark:text-sand;
 }
 
 .button {
@@ -23,13 +27,13 @@ body {
 }
 
 .button-primary {
-  @apply button bg-ink text-sand hover:bg-charcoal;
+  @apply button bg-ink text-sand hover:bg-charcoal dark:bg-sand dark:text-ink dark:hover:bg-sand/80;
 }
 
 .button-ghost {
-  @apply button border border-ink text-ink hover:bg-ink hover:text-sand;
+  @apply button border border-ink text-ink hover:bg-ink hover:text-sand dark:border-sand/60 dark:text-sand dark:hover:bg-sand dark:hover:text-ink;
 }
 
 .small-link {
-  @apply text-xs uppercase tracking-[0.2em] text-charcoal/70 hover:text-ink;
+  @apply text-xs uppercase tracking-[0.2em] text-charcoal/70 hover:text-ink dark:text-sand/60 dark:hover:text-sand;
 }
