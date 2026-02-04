@@ -37,6 +37,17 @@ def create_appointment(
             detail="Appointments must start on 30-minute intervals",
         )
 
+    existing_count = (
+        db.query(models.Appointment)
+        .filter(models.Appointment.user_id == current_user.id)
+        .count()
+    )
+    if existing_count >= 3:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Maximum of 3 appointments allowed",
+        )
+
     appointment = models.Appointment(
         user_id=current_user.id,
         starts_at=payload.starts_at,

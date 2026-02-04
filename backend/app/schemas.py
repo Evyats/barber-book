@@ -8,12 +8,20 @@ class UserCreate(BaseModel):
     email: EmailStr
     password: str
     full_name: str | None = None
+    phone_number: str | None = None
+
+
+class UserUpdate(BaseModel):
+    email: EmailStr | None = None
+    full_name: str | None = None
+    phone_number: str | None = None
 
 
 class UserOut(BaseModel):
     id: uuid.UUID
     email: EmailStr
     full_name: str | None
+    phone_number: str | None
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)

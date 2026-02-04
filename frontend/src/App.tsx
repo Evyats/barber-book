@@ -14,6 +14,7 @@ type UserOut = {
   id: string;
   email: string;
   full_name?: string | null;
+  phone_number?: string | null;
   created_at: string;
 };
 
@@ -28,6 +29,12 @@ const services = [
 type HealthStatus = "idle" | "checking" | "ok" | "fail";
 
 type SuccessDetails = {
+  startsAt: string;
+  service: string;
+  notes: string;
+};
+
+type CancelDetails = {
   startsAt: string;
   service: string;
   notes: string;
@@ -56,6 +63,9 @@ export default function App() {
   const [healthMessage, setHealthMessage] = useState<string>("");
   const [cancelTarget, setCancelTarget] = useState<Appointment | null>(null);
   const [successDetails, setSuccessDetails] = useState<SuccessDetails | null>(null);
+  const [cancelDetails, setCancelDetails] = useState<CancelDetails | null>(null);
+  const [settingsError, setSettingsError] = useState<string | null>(null);
+  const [settingsSaved, setSettingsSaved] = useState<boolean>(false);
   const dateTimeRef = useRef<HTMLInputElement | null>(null);
   const navigate = useNavigate();
   const location = useLocation();
@@ -118,7 +128,8 @@ export default function App() {
         body: JSON.stringify({
           email: form.get("email"),
           password: form.get("password"),
-          full_name: form.get("full_name")
+          full_name: form.get("full_name"),
+          phone_number: form.get("phone_number")
         })
       });
       setMode("signin");
@@ -198,9 +209,37 @@ export default function App() {
     if (!cancelTarget) {
       return;
     }
+    const details: CancelDetails = {
+      startsAt: cancelTarget.starts_at,
+      service: cancelTarget.service,
+      notes: cancelTarget.notes ?? ""
+    };
     await apiFetch(`/appointments/${cancelTarget.id}`, { method: "DELETE" });
     setCancelTarget(null);
+    setCancelDetails(details);
+    navigate("/cancel-success");
     await loadAppointments();
+  }
+
+  async function handleSettingsSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSettingsError(null);
+    setSettingsSaved(false);
+    const form = new FormData(event.currentTarget);
+    try {
+      const updated = await apiFetch<UserOut>("/auth/me", {
+        method: "PUT",
+        body: JSON.stringify({
+          full_name: form.get("full_name"),
+          email: form.get("email"),
+          phone_number: form.get("phone_number")
+        })
+      });
+      setUser(updated);
+      setSettingsSaved(true);
+    } catch (error) {
+      setSettingsError((error as Error).message);
+    }
   }
 
   function handleSignOut() {
@@ -209,6 +248,7 @@ export default function App() {
     setUser(null);
     setAppointments([]);
     setSuccessDetails(null);
+    setCancelDetails(null);
     navigate("/");
   }
 
@@ -248,6 +288,11 @@ export default function App() {
           <button className="button-ghost" onClick={handleHealthCheck}>
             Health check
           </button>
+          {tokens ? (
+            <button className="button-ghost" onClick={() => navigate("/settings")}>
+              Account
+            </button>
+          ) : null}
           {tokens ? (
             <button className="button-ghost" onClick={handleSignOut}>
               Sign out
@@ -327,6 +372,10 @@ export default function App() {
                           Full name
                         </label>
                         <input className="input mt-2" name="full_name" type="text" />
+                      </div>
+                      <div>
+                        <label className="text-xs uppercase tracking-[0.2em] text-charcoal">Phone</label>
+                        <input className="input mt-2" name="phone_number" type="tel" />
                       </div>
                       <div>
                         <label className="text-xs uppercase tracking-[0.2em] text-charcoal">
@@ -443,16 +492,116 @@ export default function App() {
                   <Link className="button-primary" to="/">
                     Back to homepage
                   </Link>
-                  <Link
-                    className="button-ghost"
-                    to="/"
-                    onClick={() => {
-                      openPicker();
-                    }}
-                  >
+                  <Link className="button-ghost" to="/" onClick={openPicker}>
                     Book another
                   </Link>
                 </div>
+              </section>
+            </main>
+          }
+        />
+        <Route
+          path="/cancel-success"
+          element={
+            <main className="mx-auto w-full max-w-3xl px-6 pb-12">
+              <section className="card p-8 text-center">
+                <h2 className="font-display text-3xl text-ink">Appointment canceled</h2>
+                <p className="mt-3 text-sm text-charcoal">
+                  Your appointment has been removed from the schedule.
+                </p>
+                {cancelDetails ? (
+                  <div className="mt-6 rounded-2xl border border-clay/60 bg-white px-5 py-4 text-left text-sm text-charcoal">
+                    <p className="text-xs uppercase tracking-[0.2em] text-charcoal">Details</p>
+                    <div className="mt-3 flex items-center justify-between border-b border-clay/40 pb-2">
+                      <span>When</span>
+                      <span className="font-semibold text-ink">
+                        {formatDateTime(cancelDetails.startsAt)}
+                      </span>
+                    </div>
+                    <div className="mt-3 flex items-center justify-between border-b border-clay/40 pb-2">
+                      <span>Service</span>
+                      <span className="font-semibold text-ink">{cancelDetails.service}</span>
+                    </div>
+                    <div className="mt-3 flex items-center justify-between">
+                      <span>Notes</span>
+                      <span className="font-semibold text-ink">
+                        {cancelDetails.notes || "No notes"}
+                      </span>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="mt-4 text-sm text-charcoal">
+                    We couldn't load the details. Please check your appointments on the home page.
+                  </p>
+                )}
+                <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                  <Link className="button-primary" to="/">
+                    Back to homepage
+                  </Link>
+                </div>
+              </section>
+            </main>
+          }
+        />
+        <Route
+          path="/settings"
+          element={
+            <main className="mx-auto w-full max-w-3xl px-6 pb-12">
+              <section className="card p-8">
+                <div className="flex items-center justify-between">
+                  <h2 className="font-display text-2xl text-ink">Account settings</h2>
+                  <Link className="small-link" to="/">
+                    Back
+                  </Link>
+                </div>
+                <p className="mt-2 text-sm text-charcoal">
+                  Update your name, email, and phone number. Password changes are disabled.
+                </p>
+
+                {settingsError ? (
+                  <p className="mt-4 rounded-xl bg-ink/5 px-3 py-2 text-sm text-ink">
+                    {settingsError}
+                  </p>
+                ) : null}
+                {settingsSaved ? (
+                  <p className="mt-4 rounded-xl bg-ink/5 px-3 py-2 text-sm text-ink">
+                    Changes saved.
+                  </p>
+                ) : null}
+
+                <form className="mt-6 space-y-4" onSubmit={handleSettingsSubmit}>
+                  <div>
+                    <label className="text-xs uppercase tracking-[0.2em] text-charcoal">Full name</label>
+                    <input
+                      className="input mt-2"
+                      name="full_name"
+                      type="text"
+                      defaultValue={user?.full_name ?? ""}
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs uppercase tracking-[0.2em] text-charcoal">Phone</label>
+                    <input
+                      className="input mt-2"
+                      name="phone_number"
+                      type="tel"
+                      defaultValue={user?.phone_number ?? ""}
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs uppercase tracking-[0.2em] text-charcoal">Email</label>
+                    <input
+                      className="input mt-2"
+                      name="email"
+                      type="email"
+                      defaultValue={user?.email ?? ""}
+                      required
+                    />
+                  </div>
+                  <button className="button-primary w-full" type="submit">
+                    Save changes
+                  </button>
+                </form>
               </section>
             </main>
           }
@@ -502,7 +651,7 @@ export default function App() {
       ) : null}
 
       {cancelTarget ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 px-6">
+        <div className="fixed inset-0 z-50 flex items-center justify-center px-6">
           <div className="card w-full max-w-md p-6">
             <h3 className="font-display text-xl text-ink">Cancel appointment?</h3>
             <p className="mt-2 text-sm text-charcoal">

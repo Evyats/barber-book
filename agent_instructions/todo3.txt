@@ -1,0 +1,10 @@
+
+when canceling appointment - i want also dedicated page, which will be simmilar to the successful page.
+
+Cancel appointment dialog window - it is currently bit transparent, i dont want that.
+
+max existing appointments for a user is 3.
+
+users db - will also have phone number. will be inserted at sign up.
+
+button near sign out for the user account settings. in that page can see details of himself and change them (email phone name). password cant be changed.

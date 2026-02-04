@@ -20,6 +20,7 @@ def signup(payload: schemas.UserCreate, db: Session = Depends(get_db)):
 
     user = models.User(
         email=payload.email,
+        phone_number=payload.phone_number,
         hashed_password=auth.hash_password(payload.password),
         full_name=payload.full_name,
     )
@@ -85,4 +86,28 @@ def refresh_token(payload: schemas.RefreshRequest, db: Session = Depends(get_db)
 
 @router.get("/me", response_model=schemas.UserOut)
 def me(current_user: models.User = Depends(get_current_user)):
+    return current_user
+
+
+@router.put("/me", response_model=schemas.UserOut)
+def update_me(
+    payload: schemas.UserUpdate,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    if payload.email and payload.email != current_user.email:
+        existing = db.query(models.User).filter(models.User.email == payload.email).first()
+        if existing:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Email already registered")
+        current_user.email = payload.email
+
+    if payload.full_name is not None:
+        current_user.full_name = payload.full_name
+
+    if payload.phone_number is not None:
+        current_user.phone_number = payload.phone_number
+
+    db.commit()
+    db.refresh(current_user)
+    logger.info("db_update user_updated user_id=%s", current_user.id)
     return current_user
