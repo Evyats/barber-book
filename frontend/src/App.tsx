@@ -3,8 +3,7 @@ import { Link, Route, Routes, useLocation, useNavigate } from "react-router-dom"
 import { Brightness4, Brightness7 } from "@mui/icons-material";
 import { LocalizationProvider } from "@mui/x-date-pickers";
 import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns";
-import { StaticDateTimePicker } from "@mui/x-date-pickers/StaticDateTimePicker";
-import TextField from "@mui/material/TextField";
+import { StaticDatePicker } from "@mui/x-date-pickers/StaticDatePicker";
 import { ContainerTextFlip } from "@/components/ui/container-text-flip";
 import { API_BASE, apiFetch, tokenStore, type TokenPair } from "./api";
 
@@ -46,7 +45,131 @@ type CancelDetails = {
   notes: string;
 };
 
-function formatDateTime(value: string) {
+type Language = "en" | "he";
+
+const translations = {
+  en: {
+    appName: "BarberBook",
+    appNameAlt: "BarberBook",
+    tagline: "Schedule with ease.",
+    checking: "Checking...",
+    backendOnline: "Backend online",
+    backendUnexpected: "Unexpected response",
+    backendOffline: "Backend offline",
+    healthCheck: "Health check",
+    account: "Account",
+    signOut: "Sign out",
+    nextAvailableTitle: "Next available chair",
+    nextAvailableCopy: "Keep your cuts on track. Book in seconds and get back to your day.",
+    avgServiceTime: "Average service time",
+    openHours: "Open hours",
+    walkIns: "Walk-ins",
+    limited: "Limited",
+    welcomeBack: "Welcome back",
+    createAccountTitle: "Create your account",
+    signUp: "Sign up",
+    signIn: "Sign in",
+    email: "Email",
+    password: "Password",
+    fullName: "Full name",
+    phone: "Phone",
+    createAccount: "Create account",
+    bookAppointment: "Book an appointment",
+    slots30: "30-min slots",
+    chooseDateTimeError: "Please choose a date and time.",
+    dateTime: "Date & time",
+    timeSlots: "Available times",
+    service: "Service",
+    notes: "Notes",
+    bookNow: "Book now",
+    bookedSuccessfully: "Booked successfully",
+    appointmentScheduledCopy: "Your appointment has been scheduled. We will see you soon.",
+    details: "Details",
+    when: "When",
+    noNotes: "No notes",
+    detailsFallback: "We couldn't load the details. Please check your appointments on the home page.",
+    backToHomepage: "Back to homepage",
+    bookAnother: "Book another",
+    appointmentCanceled: "Appointment canceled",
+    appointmentRemovedCopy: "Your appointment has been removed from the schedule.",
+    accountSettings: "Account settings",
+    back: "Back",
+    settingsCopy: "Update your name, email, and phone number. Password changes are disabled.",
+    changesSaved: "Changes saved.",
+    saveChanges: "Save changes",
+    yourAppointments: "Your appointments",
+    loading: "Loading...",
+    noAppointments: "No appointments yet. Book your first one.",
+    cancel: "Cancel",
+    cancelAppointment: "Cancel appointment?",
+    keep: "Keep",
+    yesCancel: "Yes, cancel"
+  },
+  he: {
+    appName: "BarberBook",
+    appNameAlt: "ברברבוק",
+    tagline: "קבעו תור בקלות.",
+    checking: "בודק...",
+    backendOnline: "השרת זמין",
+    backendUnexpected: "תגובה לא צפויה",
+    backendOffline: "השרת לא זמין",
+    healthCheck: "בדיקת מערכת",
+    account: "חשבון",
+    signOut: "התנתק",
+    nextAvailableTitle: "התור הבא",
+    nextAvailableCopy: "שמרו על קצב התספורות. קבעו תור בשניות וחזרו ליום שלכם.",
+    avgServiceTime: "משך שירות ממוצע",
+    openHours: "שעות פעילות",
+    walkIns: "ללא תור",
+    limited: "מוגבל",
+    welcomeBack: "ברוך שובך",
+    createAccountTitle: "יצירת חשבון",
+    signUp: "הרשמה",
+    signIn: "כניסה",
+    email: "אימייל",
+    password: "סיסמה",
+    fullName: "שם מלא",
+    phone: "טלפון",
+    createAccount: "צור חשבון",
+    bookAppointment: "קביעת תור",
+    slots30: "משבצות של 30 דק'",
+    chooseDateTimeError: "אנא בחרו תאריך ושעה.",
+    dateTime: "תאריך ושעה",
+    timeSlots: "שעות זמינות",
+    service: "שירות",
+    notes: "הערות",
+    bookNow: "קבע תור",
+    bookedSuccessfully: "התור נקבע בהצלחה",
+    appointmentScheduledCopy: "התור נקבע. נתראה בקרוב.",
+    details: "פרטים",
+    when: "מתי",
+    noNotes: "ללא הערות",
+    detailsFallback: "לא הצלחנו לטעון את הפרטים. בדקו את התורים בדף הבית.",
+    backToHomepage: "חזרה לדף הבית",
+    bookAnother: "קבע תור נוסף",
+    appointmentCanceled: "התור בוטל",
+    appointmentRemovedCopy: "התור הוסר מהמערכת.",
+    accountSettings: "הגדרות חשבון",
+    back: "חזרה",
+    settingsCopy: "עדכנו שם, אימייל ומספר טלפון. שינוי סיסמה אינו זמין.",
+    changesSaved: "השינויים נשמרו.",
+    saveChanges: "שמירת שינויים",
+    yourAppointments: "התורים שלך",
+    loading: "טוען...",
+    noAppointments: "אין תורים עדיין. קבעו את הראשון.",
+    cancel: "בטל",
+    cancelAppointment: "לבטל את התור?",
+    keep: "השאר",
+    yesCancel: "כן, בטל"
+  }
+} as const;
+
+const localeByLanguage: Record<Language, string> = {
+  en: "en-US",
+  he: "he-IL"
+};
+
+function formatDateTime(value: string, locale: string) {
   if (!value) {
     return "";
   }
@@ -54,7 +177,7 @@ function formatDateTime(value: string) {
   if (Number.isNaN(date.getTime())) {
     return value;
   }
-  return date.toLocaleString();
+  return date.toLocaleString(locale);
 }
 
 function formatLocalDateTime(value: Date) {
@@ -66,7 +189,26 @@ function formatLocalDateTime(value: Date) {
   return `${year}-${month}-${day}T${hours}:${minutes}:00`;
 }
 
+function startOfDay(value: Date) {
+  const next = new Date(value);
+  next.setHours(0, 0, 0, 0);
+  return next;
+}
+
+function isSameDay(a: Date, b: Date) {
+  return (
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate()
+  );
+}
+
+const OPEN_START_MINUTES = 9 * 60;
+const OPEN_END_MINUTES = 19 * 60;
+const SLOT_STEP_MINUTES = 30;
+
 export default function App() {
+  const [language, setLanguage] = useState<Language>("en");
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [authError, setAuthError] = useState<string | null>(null);
   const [bookingError, setBookingError] = useState<string | null>(null);
@@ -81,12 +223,26 @@ export default function App() {
   const [cancelDetails, setCancelDetails] = useState<CancelDetails | null>(null);
   const [settingsError, setSettingsError] = useState<string | null>(null);
   const [settingsSaved, setSettingsSaved] = useState<boolean>(false);
-  const [appointmentDateTime, setAppointmentDateTime] = useState<Date | null>(new Date());
+  const [appointmentDate, setAppointmentDate] = useState<Date | null>(() => startOfDay(new Date()));
+  const [appointmentTime, setAppointmentTime] = useState<number | null>(null);
   const [darkMode, setDarkMode] = useState<boolean>(false);
   const navigate = useNavigate();
   const location = useLocation();
+  const t = translations[language];
+  const locale = localeByLanguage[language];
+  const isHebrew = language === "he";
 
-  const minDateTime = useMemo(() => new Date(), []);
+  const minDate = useMemo(() => startOfDay(new Date()), []);
+  const maxDate = useMemo(() => {
+    const next = startOfDay(new Date());
+    next.setDate(next.getDate() + 14);
+    return next;
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.lang = language === "he" ? "he" : "en";
+    document.documentElement.dir = language === "he" ? "rtl" : "ltr";
+  }, [language]);
 
   useEffect(() => {
     const saved = localStorage.getItem("barberbook_theme");
@@ -104,6 +260,15 @@ export default function App() {
     void loadUser();
     void loadAppointments();
   }, [tokens]);
+
+  useEffect(() => {
+    if (!appointmentDate || appointmentTime === null) {
+      return;
+    }
+    if (isTimeDisabled(appointmentDate, appointmentTime)) {
+      setAppointmentTime(null);
+    }
+  }, [appointmentDate, appointments]);
 
   async function loadUser() {
     try {
@@ -174,12 +339,14 @@ export default function App() {
     event.preventDefault();
     setBookingError(null);
 
-    if (!appointmentDateTime) {
-      setBookingError("Please choose a date and time.");
+    if (!appointmentDate || appointmentTime === null) {
+      setBookingError(t.chooseDateTimeError);
       return;
     }
 
-    const startsAt = formatLocalDateTime(appointmentDateTime);
+    const combined = new Date(appointmentDate);
+    combined.setHours(Math.floor(appointmentTime / 60), appointmentTime % 60, 0, 0);
+    const startsAt = formatLocalDateTime(combined);
     const formEl = event.currentTarget;
     const form = new FormData(formEl);
     const service = String(form.get("service") ?? "");
@@ -217,10 +384,10 @@ export default function App() {
       }
       const data = (await response.json()) as { status?: string };
       setHealthStatus(data.status === "ok" ? "ok" : "fail");
-      setHealthMessage(data.status === "ok" ? "Backend online" : "Unexpected response");
+      setHealthMessage(data.status === "ok" ? t.backendOnline : t.backendUnexpected);
     } catch {
       setHealthStatus("fail");
-      setHealthMessage("Backend offline");
+      setHealthMessage(t.backendOffline);
     }
   }
 
@@ -284,6 +451,34 @@ export default function App() {
   }
 
   const showAppointments = tokens && location.pathname === "/";
+  const timeSlots = useMemo(() => {
+    const slots: number[] = [];
+    for (let minutes = OPEN_START_MINUTES; minutes <= OPEN_END_MINUTES; minutes += SLOT_STEP_MINUTES) {
+      slots.push(minutes);
+    }
+    return slots;
+  }, []);
+
+  function isTimeDisabled(date: Date, minutes: number) {
+    if (!appointmentDate) {
+      return true;
+    }
+    const slotDate = new Date(date);
+    slotDate.setHours(Math.floor(minutes / 60), minutes % 60, 0, 0);
+    if (slotDate < new Date()) {
+      return true;
+    }
+    return appointments.some((appointment) => {
+      const appointmentDate = new Date(appointment.starts_at);
+      return isSameDay(appointmentDate, date) && appointmentDate.getHours() * 60 + appointmentDate.getMinutes() === minutes;
+    });
+  }
+
+  function formatSlot(minutes: number) {
+    const hours = Math.floor(minutes / 60);
+    const mins = String(minutes % 60).padStart(2, "0");
+    return `${hours}:${mins}`;
+  }
 
   return (
     <div className="min-h-screen bg-sand text-ink dark:bg-[#0f0f0f] dark:text-sand">
@@ -291,37 +486,53 @@ export default function App() {
         <div className="flex items-center gap-3">
           <Link to="/" className="inline-flex items-center">
             <ContainerTextFlip
-              words={["BarberBook", "BarberBook"]}
+              words={[t.appName, t.appNameAlt]}
               interval={4000}
               className="px-4 py-2 text-xl md:text-2xl"
               textClassName="font-display"
             />
           </Link>
           <span className="text-sm font-semibold text-charcoal/70 dark:text-sand/60">
-            Schedule with ease.
+            {t.tagline}
           </span>
         </div>
-        <div className="flex items-center gap-2">
-          <button className="button-ghost h-10 w-10 p-0" onClick={toggleDarkMode}>
-            {darkMode ? <Brightness7 className="h-6 w-6" /> : <Brightness4 className="h-6 w-6" />}
-          </button>
+        <div className="flex flex-col items-end gap-2">
+          <div className="flex items-center gap-2">
+            <button
+              aria-label="English"
+              className={`button-ghost h-9 w-9 p-0 text-lg ${language === "en" ? "bg-ink text-sand dark:bg-sand dark:text-ink" : ""}`}
+              onClick={() => setLanguage("en")}
+            >
+              🇺🇸
+            </button>
+            <button
+              aria-label="Hebrew"
+              className={`button-ghost h-9 w-9 p-0 text-lg ${language === "he" ? "bg-ink text-sand dark:bg-sand dark:text-ink" : ""}`}
+              onClick={() => setLanguage("he")}
+            >
+              🇮🇱
+            </button>
+            <button className="button-ghost h-9 w-9 p-0" onClick={toggleDarkMode}>
+              {darkMode ? <Brightness7 className="h-6 w-6" /> : <Brightness4 className="h-6 w-6" />}
+            </button>
+            <button className="button-ghost" onClick={handleHealthCheck}>
+              {t.healthCheck}
+            </button>
+            {tokens ? (
+              <button className="button-ghost" onClick={() => navigate("/settings")}>
+                {t.account}
+              </button>
+            ) : null}
+            {tokens ? (
+              <button className="button-ghost" onClick={handleSignOut}>
+                {t.signOut}
+              </button>
+            ) : null}
+          </div>
           {healthStatus !== "idle" ? (
             <span className="text-xs uppercase tracking-[0.2em] text-charcoal dark:text-sand/60">
-              {healthStatus === "checking" ? "Checking..." : healthMessage}
+              {healthStatus === "checking" ? t.checking : healthMessage}
             </span>
-          ) : null}
-          <button className="button-ghost" onClick={handleHealthCheck}>
-            Health check
-          </button>
-          {tokens ? (
-            <button className="button-ghost" onClick={() => navigate("/settings")}>
-              Account
-            </button>
-          ) : null}
-          {tokens ? (
-            <button className="button-ghost" onClick={handleSignOut}>
-              Sign out
-            </button>
           ) : null}
         </div>
       </header>
@@ -332,22 +543,22 @@ export default function App() {
           element={
             <main className="mx-auto grid w-full max-w-5xl gap-6 px-6 pb-12 lg:grid-cols-[1.1fr_1fr]">
               <section className="card p-6">
-                <h2 className="font-display text-2xl text-ink dark:text-sand">Next available chair</h2>
+                <h2 className="font-display text-2xl text-ink dark:text-sand">{t.nextAvailableTitle}</h2>
                 <p className="mt-2 text-sm text-charcoal dark:text-sand/70">
-                  Keep your cuts on track. Book in seconds and get back to your day.
+                  {t.nextAvailableCopy}
                 </p>
-                <div className="mt-8 space-y-3 text-sm text-charcoal dark:text-sand/70">
-                  <div className="flex items-center justify-between border-b border-clay/60 pb-2 dark:border-charcoal/60">
-                    <span>Average service time</span>
-                    <span className="font-semibold text-ink dark:text-sand">35 mins</span>
+                <div className="mt-6 grid gap-3 text-sm text-charcoal dark:text-sand/70 sm:grid-cols-3">
+                  <div className="rounded-xl border border-clay/60 bg-white px-4 py-3 dark:border-charcoal/70 dark:bg-charcoal/70">
+                    <p className="text-xs uppercase tracking-[0.2em] text-charcoal/60 dark:text-sand/60">{t.avgServiceTime}</p>
+                    <p className="mt-2 font-semibold text-ink dark:text-sand">35 mins</p>
                   </div>
-                  <div className="flex items-center justify-between border-b border-clay/60 pb-2 dark:border-charcoal/60">
-                    <span>Open hours</span>
-                    <span className="font-semibold text-ink dark:text-sand">9:00 - 19:00</span>
+                  <div className="rounded-xl border border-clay/60 bg-white px-4 py-3 dark:border-charcoal/70 dark:bg-charcoal/70">
+                    <p className="text-xs uppercase tracking-[0.2em] text-charcoal/60 dark:text-sand/60">{t.openHours}</p>
+                    <p className="mt-2 font-semibold text-ink dark:text-sand">9:00 - 19:00</p>
                   </div>
-                  <div className="flex items-center justify-between">
-                    <span>Walk-ins</span>
-                    <span className="font-semibold text-ink dark:text-sand">Limited</span>
+                  <div className="rounded-xl border border-clay/60 bg-white px-4 py-3 dark:border-charcoal/70 dark:bg-charcoal/70">
+                    <p className="text-xs uppercase tracking-[0.2em] text-charcoal/60 dark:text-sand/60">{t.walkIns}</p>
+                    <p className="mt-2 font-semibold text-ink dark:text-sand">{t.limited}</p>
                   </div>
                 </div>
               </section>
@@ -356,13 +567,13 @@ export default function App() {
                 <section className="card p-6">
                   <div className="flex items-center justify-between">
                     <h2 className="font-display text-2xl text-ink dark:text-sand">
-                      {mode === "signin" ? "Welcome back" : "Create your account"}
+                      {mode === "signin" ? t.welcomeBack : t.createAccountTitle}
                     </h2>
                     <button
                       className="small-link"
                       onClick={() => setMode(mode === "signin" ? "signup" : "signin")}
                     >
-                      {mode === "signin" ? "Sign up" : "Sign in"}
+                      {mode === "signin" ? t.signUp : t.signIn}
                     </button>
                   </div>
 
@@ -376,48 +587,48 @@ export default function App() {
                     <form className="mt-6 space-y-4" onSubmit={handleSignin}>
                       <div>
                         <label className="text-xs uppercase tracking-[0.2em] text-charcoal dark:text-sand/60">
-                          Email
+                          {t.email}
                         </label>
                         <input className="input mt-2" name="email" type="email" required />
                       </div>
                       <div>
                         <label className="text-xs uppercase tracking-[0.2em] text-charcoal dark:text-sand/60">
-                          Password
+                          {t.password}
                         </label>
                         <input className="input mt-2" name="password" type="password" required />
                       </div>
                       <button className="button-primary w-full" type="submit">
-                        Sign in
+                        {t.signIn}
                       </button>
                     </form>
                   ) : (
                     <form className="mt-6 space-y-4" onSubmit={handleSignup}>
                       <div>
                         <label className="text-xs uppercase tracking-[0.2em] text-charcoal dark:text-sand/60">
-                          Full name
+                          {t.fullName}
                         </label>
                         <input className="input mt-2" name="full_name" type="text" />
                       </div>
                       <div>
                         <label className="text-xs uppercase tracking-[0.2em] text-charcoal dark:text-sand/60">
-                          Phone
+                          {t.phone}
                         </label>
                         <input className="input mt-2" name="phone_number" type="tel" />
                       </div>
                       <div>
                         <label className="text-xs uppercase tracking-[0.2em] text-charcoal dark:text-sand/60">
-                          Email
+                          {t.email}
                         </label>
                         <input className="input mt-2" name="email" type="email" required />
                       </div>
                       <div>
                         <label className="text-xs uppercase tracking-[0.2em] text-charcoal dark:text-sand/60">
-                          Password
+                          {t.password}
                         </label>
                         <input className="input mt-2" name="password" type="password" required />
                       </div>
                       <button className="button-primary w-full" type="submit">
-                        Create account
+                        {t.createAccount}
                       </button>
                     </form>
                   )}
@@ -425,9 +636,9 @@ export default function App() {
               ) : (
                 <section className="card p-6">
                   <div className="flex items-center justify-between">
-                    <h2 className="font-display text-2xl text-ink dark:text-sand">Book an appointment</h2>
+                    <h2 className="font-display text-2xl text-ink dark:text-sand">{t.bookAppointment}</h2>
                     <p className="text-xs uppercase tracking-[0.2em] text-charcoal dark:text-sand/60">
-                      30-min slots
+                      {t.slots30}
                     </p>
                   </div>
 
@@ -440,26 +651,48 @@ export default function App() {
                   <form className="mt-6 space-y-4" onSubmit={handleCreate}>
                     <div>
                       <label className="text-xs uppercase tracking-[0.2em] text-charcoal dark:text-sand/60">
-                        Date & time
+                        {t.dateTime}
                       </label>
-                      <div className="mt-3 rounded-2xl border border-clay/60 bg-white p-2 dark:border-charcoal/70 dark:bg-charcoal/70">
+                      <div className="mt-3 rounded-2xl border border-clay/60 bg-white p-3 dark:border-charcoal/70 dark:bg-charcoal/70">
                         <LocalizationProvider dateAdapter={AdapterDateFns}>
-                          <StaticDateTimePicker
-                            value={appointmentDateTime}
-                            onChange={(value) => setAppointmentDateTime(value)}
-                            minDateTime={minDateTime}
-                            minutesStep={30}
-                            slots={{ textField: TextField }}
-                            slotProps={{
-                              textField: { size: "small" }
-                            }}
+                          <StaticDatePicker
+                            value={appointmentDate}
+                            onChange={(value) => setAppointmentDate(value)}
+                            minDate={minDate}
+                            maxDate={maxDate}
+                            disablePast
+                            slotProps={{ actionBar: { actions: [] } }}
                           />
                         </LocalizationProvider>
+                      </div>
+                      <div className="mt-4 grid gap-2">
+                        <p className="text-xs uppercase tracking-[0.2em] text-charcoal/60 dark:text-sand/60">{t.timeSlots}</p>
+                        <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                          {timeSlots.map((slot) => {
+                            const disabled = !appointmentDate || isTimeDisabled(appointmentDate, slot);
+                            const active = appointmentTime === slot;
+                            return (
+                              <button
+                                key={slot}
+                                type="button"
+                                className={`button-ghost h-10 text-sm ${active ? "bg-ink text-sand dark:bg-sand dark:text-ink" : ""} ${disabled ? "cursor-not-allowed opacity-50" : ""}`}
+                                onClick={() => {
+                                  if (!disabled) {
+                                    setAppointmentTime(slot);
+                                  }
+                                }}
+                                disabled={disabled}
+                              >
+                                {formatSlot(slot)}
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
                     </div>
                     <div>
                       <label className="text-xs uppercase tracking-[0.2em] text-charcoal dark:text-sand/60">
-                        Service
+                        {t.service}
                       </label>
                       <select className="input mt-2" name="service" defaultValue={services[0]}>
                         {services.map((service) => (
@@ -470,11 +703,13 @@ export default function App() {
                       </select>
                     </div>
                     <div>
-                      <label className="text-xs uppercase tracking-[0.2em] text-charcoal dark:text-sand/60">Notes</label>
+                      <label className="text-xs uppercase tracking-[0.2em] text-charcoal dark:text-sand/60">
+                        {t.notes}
+                      </label>
                       <textarea className="input mt-2" name="notes" rows={3} />
                     </div>
                     <button className="button-primary w-full" type="submit">
-                      Book now
+                      {t.bookNow}
                     </button>
                   </form>
                 </section>
@@ -487,41 +722,41 @@ export default function App() {
           element={
             <main className="mx-auto w-full max-w-3xl px-6 pb-12">
               <section className="card p-8 text-center">
-                <h2 className="font-display text-3xl text-ink dark:text-sand">Booked successfully</h2>
+                <h2 className="font-display text-3xl text-ink dark:text-sand">{t.bookedSuccessfully}</h2>
                 <p className="mt-3 text-sm text-charcoal dark:text-sand/70">
-                  Your appointment has been scheduled. We will see you soon.
+                  {t.appointmentScheduledCopy}
                 </p>
                 {successDetails ? (
                   <div className="mt-6 rounded-2xl border border-clay/60 bg-white px-5 py-4 text-left text-sm text-charcoal dark:border-charcoal/70 dark:bg-charcoal/60 dark:text-sand/70">
-                    <p className="text-xs uppercase tracking-[0.2em] text-charcoal dark:text-sand/60">Details</p>
+                    <p className="text-xs uppercase tracking-[0.2em] text-charcoal dark:text-sand/60">{t.details}</p>
                     <div className="mt-3 flex items-center justify-between border-b border-clay/40 pb-2 dark:border-charcoal/60">
-                      <span>When</span>
+                      <span>{t.when}</span>
                       <span className="font-semibold text-ink dark:text-sand">
-                        {formatDateTime(successDetails.startsAt)}
+                        {formatDateTime(successDetails.startsAt, locale)}
                       </span>
                     </div>
                     <div className="mt-3 flex items-center justify-between border-b border-clay/40 pb-2 dark:border-charcoal/60">
-                      <span>Service</span>
+                      <span>{t.service}</span>
                       <span className="font-semibold text-ink dark:text-sand">{successDetails.service}</span>
                     </div>
                     <div className="mt-3 flex items-center justify-between">
-                      <span>Notes</span>
+                      <span>{t.notes}</span>
                       <span className="font-semibold text-ink dark:text-sand">
-                        {successDetails.notes || "No notes"}
+                        {successDetails.notes || t.noNotes}
                       </span>
                     </div>
                   </div>
                 ) : (
                   <p className="mt-4 text-sm text-charcoal dark:text-sand/70">
-                    We couldn't load the details. Please check your appointments on the home page.
+                    {t.detailsFallback}
                   </p>
                 )}
                 <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
                   <Link className="button-primary" to="/">
-                    Back to homepage
+                    {t.backToHomepage}
                   </Link>
                   <Link className="button-ghost" to="/">
-                    Book another
+                    {t.bookAnother}
                   </Link>
                 </div>
               </section>
@@ -533,38 +768,38 @@ export default function App() {
           element={
             <main className="mx-auto w-full max-w-3xl px-6 pb-12">
               <section className="card p-8 text-center">
-                <h2 className="font-display text-3xl text-ink dark:text-sand">Appointment canceled</h2>
+                <h2 className="font-display text-3xl text-ink dark:text-sand">{t.appointmentCanceled}</h2>
                 <p className="mt-3 text-sm text-charcoal dark:text-sand/70">
-                  Your appointment has been removed from the schedule.
+                  {t.appointmentRemovedCopy}
                 </p>
                 {cancelDetails ? (
                   <div className="mt-6 rounded-2xl border border-clay/60 bg-white px-5 py-4 text-left text-sm text-charcoal dark:border-charcoal/70 dark:bg-charcoal/60 dark:text-sand/70">
-                    <p className="text-xs uppercase tracking-[0.2em] text-charcoal dark:text-sand/60">Details</p>
+                    <p className="text-xs uppercase tracking-[0.2em] text-charcoal dark:text-sand/60">{t.details}</p>
                     <div className="mt-3 flex items-center justify-between border-b border-clay/40 pb-2 dark:border-charcoal/60">
-                      <span>When</span>
+                      <span>{t.when}</span>
                       <span className="font-semibold text-ink dark:text-sand">
-                        {formatDateTime(cancelDetails.startsAt)}
+                        {formatDateTime(cancelDetails.startsAt, locale)}
                       </span>
                     </div>
                     <div className="mt-3 flex items-center justify-between border-b border-clay/40 pb-2 dark:border-charcoal/60">
-                      <span>Service</span>
+                      <span>{t.service}</span>
                       <span className="font-semibold text-ink dark:text-sand">{cancelDetails.service}</span>
                     </div>
                     <div className="mt-3 flex items-center justify-between">
-                      <span>Notes</span>
+                      <span>{t.notes}</span>
                       <span className="font-semibold text-ink dark:text-sand">
-                        {cancelDetails.notes || "No notes"}
+                        {cancelDetails.notes || t.noNotes}
                       </span>
                     </div>
                   </div>
                 ) : (
                   <p className="mt-4 text-sm text-charcoal dark:text-sand/70">
-                    We couldn't load the details. Please check your appointments on the home page.
+                    {t.detailsFallback}
                   </p>
                 )}
                 <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
                   <Link className="button-primary" to="/">
-                    Back to homepage
+                    {t.backToHomepage}
                   </Link>
                 </div>
               </section>
@@ -577,13 +812,13 @@ export default function App() {
             <main className="mx-auto w-full max-w-3xl px-6 pb-12">
               <section className="card p-8">
                 <div className="flex items-center justify-between">
-                  <h2 className="font-display text-2xl text-ink dark:text-sand">Account settings</h2>
+                  <h2 className="font-display text-2xl text-ink dark:text-sand">{t.accountSettings}</h2>
                   <Link className="small-link" to="/">
-                    Back
+                    {t.back}
                   </Link>
                 </div>
                 <p className="mt-2 text-sm text-charcoal dark:text-sand/70">
-                  Update your name, email, and phone number. Password changes are disabled.
+                  {t.settingsCopy}
                 </p>
 
                 {settingsError ? (
@@ -593,13 +828,15 @@ export default function App() {
                 ) : null}
                 {settingsSaved ? (
                   <p className="mt-4 rounded-xl bg-ink/5 px-3 py-2 text-sm text-ink dark:bg-sand/10 dark:text-sand">
-                    Changes saved.
+                    {t.changesSaved}
                   </p>
                 ) : null}
 
                 <form className="mt-6 space-y-4" onSubmit={handleSettingsSubmit}>
                   <div>
-                    <label className="text-xs uppercase tracking-[0.2em] text-charcoal dark:text-sand/60">Full name</label>
+                    <label className="text-xs uppercase tracking-[0.2em] text-charcoal dark:text-sand/60">
+                      {t.fullName}
+                    </label>
                     <input
                       className="input mt-2"
                       name="full_name"
@@ -608,7 +845,9 @@ export default function App() {
                     />
                   </div>
                   <div>
-                    <label className="text-xs uppercase tracking-[0.2em] text-charcoal dark:text-sand/60">Phone</label>
+                    <label className="text-xs uppercase tracking-[0.2em] text-charcoal dark:text-sand/60">
+                      {t.phone}
+                    </label>
                     <input
                       className="input mt-2"
                       name="phone_number"
@@ -617,7 +856,9 @@ export default function App() {
                     />
                   </div>
                   <div>
-                    <label className="text-xs uppercase tracking-[0.2em] text-charcoal dark:text-sand/60">Email</label>
+                    <label className="text-xs uppercase tracking-[0.2em] text-charcoal dark:text-sand/60">
+                      {t.email}
+                    </label>
                     <input
                       className="input mt-2"
                       name="email"
@@ -627,7 +868,7 @@ export default function App() {
                     />
                   </div>
                   <button className="button-primary w-full" type="submit">
-                    Save changes
+                    {t.saveChanges}
                   </button>
                 </form>
               </section>
@@ -640,12 +881,12 @@ export default function App() {
         <section className="mx-auto w-full max-w-5xl px-6 pb-12">
           <div className="card p-6">
             <div className="flex items-center justify-between">
-              <h3 className="font-display text-xl text-ink dark:text-sand">Your appointments</h3>
-              {loading ? <span className="text-xs text-charcoal dark:text-sand/60">Loading...</span> : null}
+              <h3 className="font-display text-xl text-ink dark:text-sand">{t.yourAppointments}</h3>
+              {loading ? <span className="text-xs text-charcoal dark:text-sand/60">{t.loading}</span> : null}
             </div>
             <div className="mt-6 grid gap-3">
               {appointments.length === 0 ? (
-                <p className="text-sm text-charcoal dark:text-sand/70">No appointments yet. Book your first one.</p>
+                <p className="text-sm text-charcoal dark:text-sand/70">{t.noAppointments}</p>
               ) : (
                 appointments.map((appointment) => (
                   <div
@@ -655,19 +896,19 @@ export default function App() {
                     <div>
                       <p className="font-semibold text-ink dark:text-sand">{appointment.service}</p>
                       <p className="text-xs text-charcoal dark:text-sand/70">
-                        {new Date(appointment.starts_at).toLocaleString()}
+                        {formatDateTime(appointment.starts_at, locale)}
                       </p>
                     </div>
                     <div className="flex items-center gap-3">
                       <span className="text-xs text-charcoal dark:text-sand/60">
-                        {appointment.notes || "No notes"}
+                        {appointment.notes || t.noNotes}
                       </span>
                       <button
                         className="button-ghost"
                         type="button"
                         onClick={() => setCancelTarget(appointment)}
                       >
-                        Cancel
+                        {t.cancel}
                       </button>
                     </div>
                   </div>
@@ -681,16 +922,18 @@ export default function App() {
       {cancelTarget ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center px-6">
           <div className="card w-full max-w-md p-6 bg-white dark:bg-charcoal">
-            <h3 className="font-display text-xl text-ink dark:text-sand">Cancel appointment?</h3>
+            <h3 className="font-display text-xl text-ink dark:text-sand">{t.cancelAppointment}</h3>
             <p className="mt-2 text-sm text-charcoal dark:text-sand/70">
-              {cancelTarget.service} on {new Date(cancelTarget.starts_at).toLocaleString()}
+              {isHebrew
+                ? `${cancelTarget.service} בתאריך ${formatDateTime(cancelTarget.starts_at, locale)}`
+                : `${cancelTarget.service} on ${formatDateTime(cancelTarget.starts_at, locale)}`}
             </p>
             <div className="mt-6 flex items-center justify-end gap-3">
               <button className="button-ghost" onClick={() => setCancelTarget(null)}>
-                Keep
+                {t.keep}
               </button>
               <button className="button-primary" onClick={confirmCancel}>
-                Yes, cancel
+                {t.yesCancel}
               </button>
             </div>
           </div>
