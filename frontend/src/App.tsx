@@ -1,11 +1,14 @@
 ﻿import { useEffect, useMemo, useState } from "react";
 import { Link, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { Brightness4, Brightness7 } from "@mui/icons-material";
+import { ThemeProvider, createTheme } from "@mui/material/styles";
 import { LocalizationProvider } from "@mui/x-date-pickers";
 import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns";
 import { StaticDatePicker } from "@mui/x-date-pickers/StaticDatePicker";
 import { ContainerTextFlip } from "@/components/ui/container-text-flip";
 import { API_BASE, apiFetch, tokenStore, type TokenPair } from "./api";
+import { enUS, he as heLocale } from "date-fns/locale";
+import type { Locale } from "date-fns";
 
 type Appointment = {
   id: string;
@@ -63,8 +66,8 @@ const translations = {
     nextAvailableCopy: "Keep your cuts on track. Book in seconds and get back to your day.",
     avgServiceTime: "Average service time",
     openHours: "Open hours",
-    walkIns: "Walk-ins",
-    limited: "Limited",
+    openDays: "Days open",
+    sundayThursday: "Sunday - Thursday",
     welcomeBack: "Welcome back",
     createAccountTitle: "Create your account",
     signUp: "Sign up",
@@ -120,8 +123,8 @@ const translations = {
     nextAvailableCopy: "שמרו על קצב התספורות. קבעו תור בשניות וחזרו ליום שלכם.",
     avgServiceTime: "משך שירות ממוצע",
     openHours: "שעות פעילות",
-    walkIns: "ללא תור",
-    limited: "מוגבל",
+    openDays: "ימי פעילות",
+    sundayThursday: "ראשון - חמישי",
     welcomeBack: "ברוך שובך",
     createAccountTitle: "יצירת חשבון",
     signUp: "הרשמה",
@@ -167,6 +170,11 @@ const translations = {
 const localeByLanguage: Record<Language, string> = {
   en: "en-US",
   he: "he-IL"
+};
+
+const dateFnsLocaleByLanguage: Record<Language, Locale> = {
+  en: enUS,
+  he: heLocale
 };
 
 function formatDateTime(value: string, locale: string) {
@@ -231,6 +239,15 @@ export default function App() {
   const t = translations[language];
   const locale = localeByLanguage[language];
   const isHebrew = language === "he";
+  const muiTheme = useMemo(
+    () =>
+      createTheme({
+        palette: {
+          mode: darkMode ? "dark" : "light"
+        }
+      }),
+    [darkMode]
+  );
 
   const minDate = useMemo(() => startOfDay(new Date()), []);
   const maxDate = useMemo(() => {
@@ -498,20 +515,22 @@ export default function App() {
         </div>
         <div className="flex flex-col items-end gap-2">
           <div className="flex items-center gap-2">
-            <button
-              aria-label="English"
-              className={`button-ghost h-9 w-9 p-0 text-lg ${language === "en" ? "bg-ink text-sand dark:bg-sand dark:text-ink" : ""}`}
-              onClick={() => setLanguage("en")}
-            >
-              🇺🇸
-            </button>
-            <button
-              aria-label="Hebrew"
-              className={`button-ghost h-9 w-9 p-0 text-lg ${language === "he" ? "bg-ink text-sand dark:bg-sand dark:text-ink" : ""}`}
-              onClick={() => setLanguage("he")}
-            >
-              🇮🇱
-            </button>
+          <button
+            aria-label="English"
+            className={`button-ghost h-9 w-9 p-0 text-lg ${language === "en" ? "!bg-ink !text-sand dark:!bg-sand dark:!text-ink" : ""}`}
+            onClick={() => setLanguage("en")}
+            style={{ fontFamily: "Apple Color Emoji, Segoe UI Emoji, Noto Color Emoji" }}
+          >
+            🇺🇸
+          </button>
+          <button
+            aria-label="Hebrew"
+            className={`button-ghost h-9 w-9 p-0 text-lg ${language === "he" ? "!bg-ink !text-sand dark:!bg-sand dark:!text-ink" : ""}`}
+            onClick={() => setLanguage("he")}
+            style={{ fontFamily: "Apple Color Emoji, Segoe UI Emoji, Noto Color Emoji" }}
+          >
+            🇮🇱
+          </button>
             <button className="button-ghost h-9 w-9 p-0" onClick={toggleDarkMode}>
               {darkMode ? <Brightness7 className="h-6 w-6" /> : <Brightness4 className="h-6 w-6" />}
             </button>
@@ -557,8 +576,8 @@ export default function App() {
                     <p className="mt-2 font-semibold text-ink dark:text-sand">9:00 - 19:00</p>
                   </div>
                   <div className="rounded-xl border border-clay/60 bg-white px-4 py-3 dark:border-charcoal/70 dark:bg-charcoal/70">
-                    <p className="text-xs uppercase tracking-[0.2em] text-charcoal/60 dark:text-sand/60">{t.walkIns}</p>
-                    <p className="mt-2 font-semibold text-ink dark:text-sand">{t.limited}</p>
+                    <p className="text-xs uppercase tracking-[0.2em] text-charcoal/60 dark:text-sand/60">{t.openDays}</p>
+                    <p className="mt-2 font-semibold text-ink dark:text-sand">{t.sundayThursday}</p>
                   </div>
                 </div>
               </section>
@@ -654,16 +673,23 @@ export default function App() {
                         {t.dateTime}
                       </label>
                       <div className="mt-3 rounded-2xl border border-clay/60 bg-white p-3 dark:border-charcoal/70 dark:bg-charcoal/70">
-                        <LocalizationProvider dateAdapter={AdapterDateFns}>
-                          <StaticDatePicker
-                            value={appointmentDate}
-                            onChange={(value) => setAppointmentDate(value)}
-                            minDate={minDate}
-                            maxDate={maxDate}
-                            disablePast
-                            slotProps={{ actionBar: { actions: [] } }}
-                          />
-                        </LocalizationProvider>
+                        <ThemeProvider theme={muiTheme}>
+                          <LocalizationProvider
+                            dateAdapter={AdapterDateFns}
+                            adapterLocale={dateFnsLocaleByLanguage[language]}
+                          >
+                            <StaticDatePicker
+                              value={appointmentDate}
+                              onChange={(value) => setAppointmentDate(value)}
+                              minDate={minDate}
+                              maxDate={maxDate}
+                              disablePast
+                              displayStaticWrapperAs="desktop"
+                              showToolbar={false}
+                              slotProps={{ actionBar: { actions: [] } }}
+                            />
+                          </LocalizationProvider>
+                        </ThemeProvider>
                       </div>
                       <div className="mt-4 grid gap-2">
                         <p className="text-xs uppercase tracking-[0.2em] text-charcoal/60 dark:text-sand/60">{t.timeSlots}</p>
@@ -675,7 +701,7 @@ export default function App() {
                               <button
                                 key={slot}
                                 type="button"
-                                className={`button-ghost h-10 text-sm ${active ? "bg-ink text-sand dark:bg-sand dark:text-ink" : ""} ${disabled ? "cursor-not-allowed opacity-50" : ""}`}
+                                className={`button-ghost h-10 text-sm ${active ? "!bg-ink !text-sand dark:!bg-sand dark:!text-ink" : ""} ${disabled ? "cursor-not-allowed opacity-50" : ""}`}
                                 onClick={() => {
                                   if (!disabled) {
                                     setAppointmentTime(slot);
