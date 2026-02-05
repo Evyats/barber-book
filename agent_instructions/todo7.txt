@@ -1,0 +1,9 @@
+lang button - i want it just to be a small icon / emoji of the flag of that language.
+
+Backend online status - i want it below the button, instead from the left of it.
+
+"Average service time 35 mins Open hours 9:00 - 19:00 Walk-ins Limited" - put this in some boxes in a row or something like that.
+
+days in the date choosing - i want only to be able to choose max of 2 weeks from to day, the rest are also will be greyed out.
+
+when choosing the hour - i dont want clock appearance, but grid buttons of the available hours. the hours available are as said in jumps of 30 minutes, and in the opening hours. all the range of open hours buttons will appear, but the ones that are already taken are greyed out.
