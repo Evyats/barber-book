@@ -8,6 +8,15 @@ Simple haircut appointment app with FastAPI + Postgres backend and React + Tailw
 
 ## Local setup
 
+### Start everything with one command (recommended)
+```powershell
+powershell -ExecutionPolicy Bypass -File .\start.ps1
+```
+This opens 3 terminal windows:
+- Docker (`docker compose up`)
+- Backend (`uvicorn app.main:app --reload`)
+- Frontend (`npm run dev`)
+
 ### 1) Postgres
 ```bash
 cd .
