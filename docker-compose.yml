@@ -2,7 +2,7 @@
 services:
   postgres:
     image: postgres:16
-    container_name: barberbook-postgres
+    # container_name: barberbook-postgres
     environment:
       POSTGRES_USER: barber
       POSTGRES_PASSWORD: barber

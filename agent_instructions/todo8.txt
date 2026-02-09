@@ -1,0 +1,108 @@
+Frontend Non-Breaking Improvement TODO
+
+Scope: frontend only.
+Constraint: all changes must preserve current behavior, routes, API contracts, and visible UX.
+
+1) Break up `frontend/src/App.tsx` (currently very large)
+- Extract route-level screens into separate files:
+  - `src/pages/HomePage.tsx`
+  - `src/pages/SuccessPage.tsx`
+  - `src/pages/CancelSuccessPage.tsx`
+  - `src/pages/SettingsPage.tsx`
+- Extract reusable UI blocks from App:
+  - Header/actions bar
+  - Appointment list section
+  - Cancel confirmation modal
+  - Appointment details card (used by success + cancel-success)
+- Keep existing route paths and rendered output unchanged.
+
+2) Normalize frontend architecture
+- Create feature folders:
+  - `src/features/auth/*`
+  - `src/features/appointments/*`
+  - `src/features/settings/*`
+  - `src/features/i18n/*`
+- Move shared types into `src/types/` (Appointment, UserOut, TokenPair, etc.).
+- Move constants into `src/constants/` (services list, opening hours, storage keys).
+
+3) Reduce duplication in App logic
+- Replace duplicated `SuccessDetails` and `CancelDetails` with a single shared type.
+- Extract shared date/time helpers to `src/utils/datetime.ts`:
+  - `formatDateTime`
+  - `formatLocalDateTime`
+  - `startOfDay`
+  - `isSameDay`
+  - `formatSlot`
+- Reuse one details-render component for both success pages.
+
+4) Improve API layer organization (without changing endpoints)
+- Split `src/api.ts` into focused modules:
+  - token storage helpers
+  - fetch client with auth/refresh
+  - endpoint-specific request functions
+- Harden `tokenStore.get()` to safely handle malformed JSON in localStorage.
+- Centralize error normalization/friendly message mapping in one function.
+- Keep request/response payload shape and paths identical.
+
+5) Create lightweight hooks for stateful concerns
+- `useAuth()` for sign in/sign up/sign out + user loading.
+- `useAppointments()` for list/create/delete + loading/error.
+- `useThemePreference()` for dark mode persistence.
+- `useLanguagePreference()` for locale + dir/lang document sync.
+- Keep same screen behavior and same button/form interactions.
+
+6) Consolidate utility duplication
+- Keep a single `cn` helper (currently duplicated in `src/lib/utils.ts` and `src/utils/cn.ts`).
+- Update imports to one canonical path.
+
+7) Clean up unused or risky scaffolding
+- Evaluate `src/components/ui/calendar.tsx`:
+  - If not used, remove it (and any related unused dependencies).
+  - If kept for future use, add missing dependency declarations and mark it intentionally unused.
+- Remove `"use client"` markers that are unnecessary in Vite React.
+- Replace `// @ts-ignore` in `container-text-flip.tsx` with proper typing for the ref.
+
+8) Extract translations from App
+- Move `translations` object to `src/features/i18n/translations.ts`.
+- Keep same keys and text values to avoid UX changes.
+- Add a typed translation key contract so missing keys fail at compile time.
+
+9) Improve form/state correctness with no UX change
+- Refactor settings form to avoid stale `defaultValue` behavior when user data loads after first render.
+- Keep field labels, validation rules, and submit behavior unchanged.
+- Keep all existing error/success messages and placement unchanged.
+
+10) Accessibility hardening (non-visual)
+- Cancel modal: add proper dialog semantics (`role="dialog"`, `aria-modal="true"`), keyboard escape handling, and initial focus.
+- Ensure icon-only buttons have clear labels (theme toggle currently needs explicit aria-label).
+- Preserve current appearance and flows.
+
+11) Developer quality gates (safe, no runtime behavior change)
+- Add scripts:
+  - `typecheck` (tsc --noEmit)
+  - `lint` (eslint)
+  - `format` (prettier)
+- Add baseline ESLint + Prettier config matching current code style.
+- Run these in CI/pre-commit (optional) without changing runtime behavior.
+
+12) Add focused tests for regression protection
+- Unit tests for date/time helpers and API error normalization.
+- Component tests for:
+  - auth mode toggle
+  - appointment booking submit validations
+  - appointment cancel confirmation flow
+  - settings save success/error rendering
+- Use API mocking; no backend contract changes.
+
+13) Bundle/dependency hygiene
+- Audit dependency overlap (MUI + shadcn-style files + motion helpers).
+- Remove packages not used by shipped UI.
+- Keep currently visible UI and interactions unchanged.
+
+14) Suggested execution order (lowest risk first)
+- (a) utility + type extraction
+- (b) duplicated UI component extraction
+- (c) App split into pages/features
+- (d) API layer split
+- (e) lint/typecheck setup
+- (f) test coverage additions
